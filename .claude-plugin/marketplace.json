@@ -1,6 +1,6 @@
 {
   "name": "amazon-ppc-skills",
-  "description": "Amazon PPC skills for Claude.",
+  "description": "Amazon PPC and product research skills for Claude.",
   "owner": {
     "name": "kevansoh1-source"
   },
@@ -15,6 +15,12 @@
       "name": "amazon-ppc-ai-bidding",
       "source": "./plugins/amazon-ppc-ai-bidding",
       "description": "AI-managed Amazon PPC bidding, one ASIN per run.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "amazon-product-research",
+      "source": "./plugins/amazon-product-research",
+      "description": "Amazon product research: which design or color variations to launch, the hero variation, price, order sizes and the launch plan.",
       "version": "1.0.0"
     }
   ]
