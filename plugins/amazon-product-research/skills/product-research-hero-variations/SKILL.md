@@ -7,7 +7,9 @@ description: >-
   price and the target landed cost before the factory quote, gives a few pack and price options with a premium
   one, says what the leading brands make a year, gives each direction a Go, Pilot or Hold verdict, labels each
   "Selling now" or "Possible contender" (a design that is rising but does not sell much yet), names the head term
-  the family is built to rank for, sizes the end state of the family from that head term, and writes the first
+  the family is built to rank for, sizes the end state of the family from that head term, keeps only true
+  variations of the hero in the family (another color, pattern, texture, design or same-use size; anything else
+  is a separate listing with its own reviews), and writes the first
   launch plan: one to three variations, which one is the hero (the larger order and the only one advertised),
   how many packs of each to order, and whether the order lands before the keyword's peak. It also lists
   compliance and rights checks and prepares a hand-off for the listing, PPC and catalog work. Output goes to a
@@ -40,6 +42,7 @@ The rules are starting rules, not calibrated on your launches. Set your own in t
 - `order` (`hero` 500, `heroSlow` 300, `heroMax` 1000, `option` 200): first order sizes in packs.
 - `optionShare` (0.23 / 0.34 / 0.53): what a variation sells against its family's best seller. Replace with your own catalogue's figure.
 - `endState.guide`: the most variations a head term of a given size carries.
+- `trueVariation.allowed` (color, pattern, texture, design, size): the only ways a variation may differ from the hero. Anything else makes it a separate listing. Add `count` to keep pack counts in one family.
 - `ownLaunch` and `firstFortnight` (null): your own launch benchmarks. When set, the record prints them as a cross-check and at the day-14 check.
 - `rdBoard`: an optional idea tracker (a project board) the record can prepare values for.
 
@@ -48,7 +51,7 @@ The rules are starting rules, not calibrated on your launches. Set your own in t
 The evidence tab, in this order ([evidence sheet](references/evidence-sheet.md)):
 
 1. **Title, section links and summary**: the head term and its searches, what the top three brands make a year and the average a brand, how many variations the family grows to and starts with, the hero and its order, and the recommended offer. Then the fixed specification.
-2. **Launch plan at a glance**: Head term, What the leaders make, Recommendation, Pack and price, The hero, The variations, End state, First launch, Selling now and possible contenders, Later launches, Browse node, one table row for every place in the end state with its reference image, What opens each later launch, Outside this family.
+2. **Launch plan at a glance**: Head term, What the leaders make, Recommendation, Pack and price, The hero, The variations, End state, First launch, Selling now and possible contenders, Later launches, Browse node, one table row for every place in the end state with its reference image, What opens each later launch, Outside this family, Separate listings: their own offering.
 3. **What each variation looks like**: a gallery of main images grouped by variation.
 4. **Reference listings for the brief**.
 5. **Research verdict**: one row a direction, then Biggest risk, Not known yet, What would change it.
@@ -75,7 +78,7 @@ Every ASIN on the tab links to its Amazon listing. The reply opens with the link
 2. **Screen comparable listings.** Exact child listings with dated badges, prices, artwork and variant labels; Keepa family mapping and price and rank history. Keep badges, estimates and your own verified units apart. Missing values stay unknown. Shared rank cannot show a child's share.
 3. **Rank the directions** by the strongest comparable live badge per theme, ties broken by independent brands, persistence checked in Keepa. Every recommended direction, pilots included, has at least one verified reference listing. Then read what buyers say about each direction's lead reference (SoldScope Review Analyzer, at most six a run): the main complaint goes in the brief as **what to fix**. Then **look for rising designs** and label every direction Selling now, Possible contender or Not proven yet ([rising designs](references/rising-designs.md)).
 4. **Compare, price and judge** ([competitor comparison](references/competitor-comparison.md)): your offer beside five or six competitor families (up to ten in a bigger niche); what the leaders make a year (top three and the average a brand); market price and target landed cost; two to four pack and price options for the hero with a premium one, each costed at 10% and 15% ads, and a recommended count and price for every variation within 15% of the best seller of its kind; a verdict for each direction.
-5. **Entry plan** ([entry plan](references/entry-plan.md)): read how rivals are set up (option badges, recent entrants by ratings and listed date); choose the head term; size the end state from its searches and what sells on it; check every variation sells to the head term; first launch of one to three; the hero only from Selling now; hero 500 packs (300 when slow, up to 1,000), others 200; later launches each after 40 days of sales; launch timing against the keyword's peak.
+5. **Entry plan** ([entry plan](references/entry-plan.md)): read how rivals are set up (option badges, recent entrants by ratings and listed date); choose the head term; size the end state from its searches and what sells on it; check every variation sells to the head term; check every variation is a **true variation of the hero** (it may differ from the hero's fixed spec only in color, pattern, texture, design or a size with the same use, in the hero's pack count; anything else, another pack count included, is a **Separate listing** with its own reviews, out of the family; not checked is an open condition); first launch of one to three; the hero only from Selling now; hero 500 packs (300 when slow, up to 1,000), others 200; later launches each after 40 days of sales; launch timing against the keyword's peak.
 6. **Compliance and rights** ([compliance check](references/compliance-check.md)): flags for a person, never findings or legal advice. An open blocking check makes a Go conditional.
 7. **Hand-off** ([hand-off](references/growth-handoff.md)): competitor ASIN line, DataDive (free reads only), starter keywords with brand terms marked, ranked listing points (Lead with it, Core, Supporting; never placement), image references per job, a suggested browse node, and **For the launch** (Advertise, Do not advertise, Lowest price, Check at day 14).
 8. **Save the run.** From the skill folder:

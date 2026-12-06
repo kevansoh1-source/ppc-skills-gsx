@@ -21,7 +21,7 @@
       "name": "amazon-product-research",
       "source": "./plugins/amazon-product-research",
       "description": "Amazon product research: which design or color variations to launch, the hero variation, price, order sizes and the launch plan.",
-      "version": "1.0.0"
+      "version": "1.1.0"
     }
   ]
 }

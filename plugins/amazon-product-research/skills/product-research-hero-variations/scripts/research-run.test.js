@@ -820,3 +820,44 @@ test('new options on an existing product: a contender is a 200-pack option at th
   const v = r.plan.variations.map(x => `${x.name} ${x.units} ${x.base}`);
   assert.deepStrictEqual(v, ['Black 200 102', 'Teal 200 69']);   // 300 x 0.34 and 300 x 0.23
 });
+
+test('a true variation: only color, pattern, texture, design or size may differ from the hero, and another pack count is its own listing; anything else is its own listing', () => {
+  const S = R.DEFAULTS;
+  assert.strictEqual(R.variationOf({variation: {ofHero: 'yes', differsBy: ['color']}}, S).status, 'yes');
+  assert.strictEqual(R.variationOf({variation: {ofHero: 'yes', differsBy: 'Color, Pattern'}}, S).status, 'yes');
+  // By default a 4-pack or 6-pack of the same product is its own listing.
+  assert.deepStrictEqual(R.variationOf({variation: {ofHero: 'yes', differsBy: ['color', 'count']}}, S).other, ['count']);
+  assert.strictEqual(R.variationOf({variation: {ofHero: 'yes', differsBy: ['color', 'sheets per pad']}}, S).status, 'separate');
+  assert.strictEqual(R.variationOf({variation: {ofHero: 'no'}}, S).status, 'separate');
+  assert.strictEqual(R.variationOf({}, S).status, 'unknown');
+  // A grain is a pattern: filed under Color or Size it is the wrong theme.
+  const grain = R.variationOf({variation: {ofHero: 'yes', differsBy: ['texture'], theme: 'Size x Color'}}, S);
+  assert.match(grain.mismatch, /belongs under the Pattern theme, not "Size x Color"/);
+  assert.strictEqual(R.variationOf({variation: {ofHero: 'yes', differsBy: ['texture', 'color'], theme: 'Pattern × Color'}}, S).mismatch, '');
+
+  const run = newFamily({run: {date: '2026-12-04', slug: 'test', product: 'Test stickers', kind: 'new family'}, ours: {fbaFee: 3, landedCost: 1.5}});
+  run.directions[0].variation = {ofHero: 'yes', differsBy: ['color'], theme: 'Color'};
+  run.directions[1].variation = {ofHero: 'no', differsBy: ['color', 'material'], evidence: 'Vinyl, not paper'};
+  // Gold and Purple not checked
+  const r = R.compute(run), [black, white, gold] = r.directions;
+  assert.strictEqual(black.verdict, 'Go');
+  assert.strictEqual(white.verdict, 'Separate listing');
+  assert.strictEqual(white.own, 'Go');
+  assert.match(white.why, /differs in material\. Vinyl, not paper\. A family holds only .* its own listing with its own reviews \(on its own evidence the rules gave Go\)\./);
+  assert.match(gold.why, /Open check first: show it is the same product as the hero/);
+  const e = r.plan.endState;
+  assert.ok(!e.slots.some(x => x.name === 'White'));
+  assert.deepStrictEqual(e.separate, [{name: 'White', other: ['material'], evidence: 'Vinyl, not paper', own: 'Go'}]);
+  assert.deepStrictEqual(e.outside, []);
+  const md = R.render(run, r);
+  assert.match(md, /\*\*Separate listings: their own offering\.\*\* White differs from the hero in material\. Vinyl, not paper\. On its own evidence the rules gave Go\./);
+  assert.match(md, /\| Yes: differs by color \(Color theme\) \|/);
+  assert.match(md, /\| No: differs in material \|/);
+  // A candidate that is a different product stays out of the family too.
+  const c = newFamily({endState: {target: 6, targetWhy: 'test', candidates: [{name: 'Set of 6', headTermFit: 'yes', variation: {ofHero: 'no', differsBy: ['format']}}]}});
+  const ce = R.compute(c).plan.endState;
+  assert.ok(!ce.slots.some(x => x.name === 'Set of 6'));
+  assert.deepStrictEqual(ce.separate.map(x => x.name), ['Set of 6']);
+  // A run before the check began keeps its verdicts.
+  assert.strictEqual(R.compute(newFamily({ours: {fbaFee: 3, landedCost: 1.5}})).directions[0].verdict, 'Go');
+});

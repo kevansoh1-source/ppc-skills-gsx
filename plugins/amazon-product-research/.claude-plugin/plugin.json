@@ -1,7 +1,7 @@
 {
   "name": "amazon-product-research",
   "description": "Amazon product research for a family of design or color variations: competitor comparison, price and target landed cost before the quote, pack and price options, what the leading brands make a year, the head term and end state of the family, and a first launch plan with the hero variation and order sizes. Writes a Google Sheet evidence tab and a saved run record.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "kevansoh1-source"
   }

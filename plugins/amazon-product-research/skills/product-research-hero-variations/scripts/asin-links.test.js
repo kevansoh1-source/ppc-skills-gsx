@@ -26,7 +26,7 @@ test('a cell that starts with an ASIN has no empty run before it, and none after
 });
 
 test('not an ASIN: lowercase, wrong length, or glued to other letters', () => {
-  assert.strictEqual(L.findLinks('b0g1sspkn2 B0G1SSPKN B0TEST0006X XB0TEST0006').length, 0);
+  assert.strictEqual(L.findLinks('b0test0001 B0TEST000 B0TEST0006X XB0TEST0006').length, 0);
 });
 
 test('the grid becomes one updateCells per cell with an ASIN; formulas and blanks are skipped', () => {

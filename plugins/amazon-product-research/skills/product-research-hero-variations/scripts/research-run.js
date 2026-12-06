@@ -70,6 +70,23 @@ const DEFAULTS = {
   // Starting rules, not calibrated on a launch.
   offer: {premiumAdShare: 0.15, nearBestSeller: 0.15, sellsWellTimesMedian: 2, packBand: 0.05},
   likeForLikeBand: 0.25,
+  // A true variation: a family holds only the same product in another color, pattern, texture, design or size, so that a
+  // different product is offered as its own listing with its own reviews. Amazon's review-sharing change (announced 7 Jan 2026,
+  // rolled out 12 Feb to 31 May 2026) keeps reviews shared across color, pattern, pack count and a size with the same function,
+  // and splits them across material, flavor, a size that changes what the product does, primary scent, fit and other
+  // significant differences; a family that mixes such products can lose review sharing for every child. allowed: the only ways
+  // a variation may differ from the family's hero (the fixed specification). Anything else (material, format, function, sheets
+  // per pad, dimensions that change the use, adhesive) makes it its own listing. themeFor: the variation theme each difference
+  // is filed under, so a grain is not filed as a color. checkFrom: a run from this date puts a direction that was not checked
+  // on condition. Starting rules, not calibrated.
+  // Pack count is not allowed by default, although Amazon would share reviews across it: the count is chosen once, in the
+  // hero's pack and price options, and a 4-pack or 6-pack of the same product is its own listing. Add 'count' to allowed
+  // (with themeFor count: 'Number of Items') if you would rather keep pack counts in one family.
+  trueVariation: {
+    allowed: ['color', 'pattern', 'texture', 'design', 'size'],
+    themeFor: {color: 'Color', pattern: 'Pattern', texture: 'Pattern', design: 'Style', size: 'Size'},
+    checkFrom: '2026-12-04',
+  },
   // Selling now or possible contender: picking only what sells best today means selling what every brand already sells,
   // so a run also looks for designs that are rising. Starting rules, not calibrated.
   // sellingNow: a design sells now when this many independent brands sell it at `line`+ a month, or one listing at `oneListing`+.
@@ -255,6 +272,23 @@ function headTerm(run, S) {
 }
 // "yes" when a listing of that design shows on page one for the head term, "no" when it sells to another term.
 const fitOf = x => { const f = String((x && x.headTermFit) || '').trim().toLowerCase(); return f === 'yes' || f === 'no' ? f : 'unknown'; };
+// A true variation of the family's hero (4 Dec 2026): it may differ only in the allowed ways. "separate" when it differs in
+// anything else or the researcher marked it no, "yes" when marked yes, "unknown" when not checked. mismatch: the theme it is
+// filed under is not the one its difference belongs to (a grain under Color or Size).
+const normWord = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function variationOf(x, S) {
+  const T = S.trueVariation, v = (x && x.variation) || {};
+  const differs = (Array.isArray(v.differsBy) ? v.differsBy : v.differsBy ? String(v.differsBy).split(/[,;]/) : []).map(normWord).filter(Boolean);
+  const other = differs.filter(w => !T.allowed.includes(w));
+  const said = normWord(v.ofHero);
+  const status = said === 'no' || other.length ? 'separate' : said === 'yes' ? 'yes' : 'unknown';
+  const themes = [...new Set(differs.filter(w => T.themeFor[w]).map(w => T.themeFor[w]))];
+  const theme = String(v.theme || '').trim();
+  const filed = theme ? theme.split(/\s+x\s+|\s*[×,\/&+]\s*|\s+and\s+/i).map(normWord).filter(Boolean) : [];
+  const wrong = status === 'yes' && filed.length ? themes.filter(t => !filed.includes(t.toLowerCase())) : [];
+  const mismatch = wrong.length ? `It differs by ${differs.filter(w => wrong.includes(T.themeFor[w])).join(' and ')}, so it belongs under the ${wrong.join(' and ')} theme, not "${theme}". Filed under the wrong theme, Amazon may stop sharing reviews across the family.` : '';
+  return {status, differs, other, themes, theme, mismatch, evidence: v.evidence || ''};
+}
 // The brand with the most design or color options that show a sales badge, from the families whose options were read.
 // A family that varies only by count or size is one design. A family marked headTermFit "no" is left out.
 function provenOnHeadTerm(run, S) {
@@ -415,11 +449,17 @@ function judgeDirections(run, S, sums, time) {
     // Every variation has to sell to the head term. Not checked is an open condition, not a pass.
     const fit = fitOf(d), head = (run.niche || {}).mainKeyword;
     if (fit === 'unknown' && verdict === 'Go') { verdict = 'Go, on condition'; why += ` Open check first: show that a listing of this design is on page one for the head term${head ? ` "${head}"` : ''}.`; }
+    // A true variation of the hero. Not checked is an open condition from the check's start date.
+    const variation = variationOf(d, S), checked = ((run.run || {}).date || '') >= S.trueVariation.checkFrom;
+    if (variation.status === 'unknown' && checked && /^(Go|Pilot)/.test(verdict)) { if (verdict === 'Go') verdict = 'Go, on condition'; why += ' Open check first: show it is the same product as the hero in another color, pattern, texture, design or size, in the same pack count, and nothing else (variation.differsBy).'; }
+    if (variation.mismatch) why += ` ${variation.mismatch}`;
     const suggested = verdict;
     if (d.verdictOverride) { verdict = d.verdictOverride; why = `${d.overrideReason || 'No reason given.'} (The rules suggested ${suggested}.)`; }
-    const outside = fit === 'no';
+    const outside = fit === 'no', own = verdict;
+    const separate = !outside && variation.status === 'separate';
+    if (separate) { why = `A different product from the family's hero${variation.other.length ? `: it differs in ${variation.other.join(', ')}` : ''}. ${variation.evidence ? variation.evidence.replace(/[.\s]*$/, '.') + ' ' : ''}A family holds only the same product in another color, pattern, texture, design or size, in the same pack count (Amazon shares reviews only across true variations; another pack count is its own listing), so it is offered as its own listing with its own reviews${own === 'Hold' ? '' : ` (on its own evidence the rules gave ${own})`}.`; verdict = 'Separate listing'; }
     if (outside) { why = `It does not sell to the head term${head ? ` "${head}"` : ''}${d.sellsTo ? `: it sells to "${d.sellsTo}"` : ''}. ${d.fitEvidence ? d.fitEvidence.replace(/[.\s]*$/, '.') : 'No evidence was recorded.'} It is not a variation of this family. Research it as its own listing${verdict === 'Hold' ? '' : ` (on its own evidence the rules gave ${verdict})`}.`; verdict = 'Outside this family'; }
-    return {id: d.id, name: d.name, what: d.what, verdict, suggested, why, brands: brands.size, best, bestLike, leads, seasonOnly: d.sellsOnlyInSeason ? 1 : 0, refs: d.references || [], fit, fitEvidence: d.fitEvidence || '', sellsTo: d.sellsTo || '', outside, stage, rise};
+    return {id: d.id, name: d.name, what: d.what, verdict, suggested, why, brands: brands.size, best, bestLike, leads, seasonOnly: d.sellsOnlyInSeason ? 1 : 0, refs: d.references || [], fit, fitEvidence: d.fitEvidence || '', sellsTo: d.sellsTo || '', outside: outside || separate, separate, own, variation, stage, rise};
   });
 }
 
@@ -517,15 +557,17 @@ function entryPlan(run, S, sums, judged, pattern, bench, time) {
   const slots = [];
   if (existing) for (let i = 0; i < live; i++) slots.push({name: i === 0 ? (ours.name || 'The existing product') : ((ours.optionNames || [])[i] || `Existing option ${i + 1}`), wave: -1, stage: 'Live', fit: 'live', headTerm: 'Live: read its own rank for the head term', role: i === 0 ? 'hero' : 'option', status: i === 0 ? 'Already selling. Stays the hero and the only one advertised.' : 'Already selling.', units: null});
   const fitText = q => (q.fit === 'yes' ? `Yes${q.fitEvidence ? `: ${q.fitEvidence}` : ''}` : `Not checked yet${q.fitEvidence ? `: ${q.fitEvidence}` : ''}`);
-  const cands = (E.candidates || []).filter(c => c && c.name).map(c => ({name: c.name, candidate: true, evidence: c.evidence || '', fit: fitOf(c), fitEvidence: c.fitEvidence || '', sellsTo: c.sellsTo || ''}));
+  const cands = (E.candidates || []).filter(c => c && c.name).map(c => ({name: c.name, candidate: true, evidence: c.evidence || '', fit: fitOf(c), fitEvidence: c.fitEvidence || '', sellsTo: c.sellsTo || '', variation: variationOf(c, S)}));
   const item = d => ({name: d.name, id: d.id, verdict: d.verdict, fit: d.fit, fitEvidence: d.fitEvidence, tag: d.stage, signals: d.rise ? d.rise.met : 0, evidence: d.stage === STAGES.contender ? `Rising: ${metList(d.rise)}${d.best ? `; best ${num(d.best)}+ a month today` : ''}` : `Sold by ${plural(d.brands, 'brand')}${d.best ? `, best ${num(d.best)}+ a month` : ''}`});
   // Wave by wave: the first launch is the picks above; each later launch takes up to `wave` places, designs that sell now and
   // the candidates first, and at most one possible contender (the last place of a launch of three, or a place nothing else fills).
-  mainQ.push(...cands.filter(c => c.fit === 'yes'), ...cands.filter(c => c.fit === 'unknown'));   // a candidate shown to sell to the head term comes first
+  const inFamily = cands.filter(c => c.variation.status !== 'separate');
+  mainQ.push(...inFamily.filter(c => c.fit === 'yes'), ...inFamily.filter(c => c.fit === 'unknown'));   // a candidate shown to sell to the head term comes first
   const placed = (plan.first || []).map(d => ({q: d.candidate ? d : item(d), w: 0}));
   for (let w = 1; mainQ.length || contQ.length; w++) pickLaunch(S.endState.wave, false).forEach(d => placed.push({q: d.candidate ? d : item(d), w}));
   delete plan.first;
-  const outside = [...judged.filter(d => d.outside), ...cands.filter(c => c.fit === 'no')].map(x => ({name: x.name, sellsTo: x.sellsTo, evidence: x.fitEvidence}));
+  const outside = [...judged.filter(d => d.outside && !d.separate), ...cands.filter(c => c.fit === 'no' && c.variation.status !== 'separate')].map(x => ({name: x.name, sellsTo: x.sellsTo, evidence: x.fitEvidence}));
+  const separate = [...judged.filter(d => d.separate), ...cands.filter(c => c.variation.status === 'separate')].map(x => ({name: x.name, other: x.variation.other, evidence: x.variation.evidence, own: x.candidate ? null : x.own}));
   const counts = [];
   placed.forEach(({w}) => { counts[w] = (counts[w] || 0) + 1; });
   placed.forEach(({q, w}, i) => {
@@ -562,7 +604,7 @@ function entryPlan(run, S, sums, judged, pattern, bench, time) {
     : `No competitor family's option sales were read${top ? ` (${top.brand} lists ${plural(top.designs, 'design or color option')}${top.listings > 1 ? ` across ${top.listings} listings or families` : ''}, but which of them sell is not known)` : ''}.`;
   const hereWhy = `${existing ? `${plural(evidenced, 'option')} exist or passed here` : `${plural(rank.length, 'direction')} passed here`}${rank.length ? (rank.every(d => d.fit === 'yes') ? ', each shown to sell to the head term' : `, ${rank.filter(d => d.fit !== 'yes').length} of them not yet checked against the head term`) : ''}.`;
   plan.endState = {
-    target, fromRule, suggested: fromRule, overridden: E.target != null, live, benchmark: top, head, proven, slots, launches, beyond, beyondDetail, outside, unchecked,
+    target, fromRule, suggested: fromRule, overridden: E.target != null, live, benchmark: top, head, proven, slots, launches, beyond, beyondDetail, outside, separate, unchecked,
     reached: launches.length ? launches[launches.length - 1].landing : null,
     why: `${headWhy} ${provenWhy} ${hereWhy} The suggested number is the larger of those two, no more than the guide: ${fromRule}.${E.target != null ? ` The researcher set ${E.target} for this run: ${E.targetWhy || 'no reason given'}.${E.target > head.upTo ? ` That is above the guide of ${head.upTo}.` : ''}` : ''}${target > (E.target != null ? E.target : fromRule) ? ` Raised to ${target} because that many are live or in this launch.` : ''}${E.note ? ` ${E.note}` : ''}`,
   };
@@ -898,6 +940,7 @@ function render(run, r) {
   if (es.launches.length > 1) p(`**What opens each later launch (starting rules).** The launch before it has at least ${S.endState.readDays} days of sales. Every variation in it has been shown to sell to the head term. The hero's last 30 days are at or above its low expected rate${pl.variations[0] && pl.variations[0].role === 'hero' && pl.variations[0].low != null ? ` (${pl.variations[0].low} a month)` : ''}, it is in stock and its reorder is placed. \`profit-check\` passes on the real landed cost. From the third launch on, at least half of the variations already live are on pace for ${S.order.option} packs in ${S.capDays} days; one that is not is not reordered and its place reopens. Each later launch adds up to ${S.endState.wave} variations at ${S.order.option} packs each, and its variations are researched again before they are ordered. The dates are the earliest possible: ${S.endState.readDays} days of sales after the launch before it lands, then the ${S.leadTimeDays}-day lead time.${es.reached ? ` On those dates the end state is reached about ${nice(es.reached)}.` : ''}`);
   if (es.unchecked) p(`**Not yet shown to sell to the head term: ${es.slots.filter(x => x.fit === 'unknown').map(x => x.name).join(', ')}.** Show that a listing of that design is on page one for the head term before it is ordered. If it is not, it leaves the family.`);
   if (es.outside.length) p(`**Outside this family.** ${es.outside.map(x => `${x.name} ${x.sellsTo ? `sells to "${x.sellsTo}", not to the head term` : 'does not sell to the head term'}.${x.evidence ? ` ${x.evidence.replace(/[.\s]*$/, '.')}` : ''}`).join(' ')} It takes no place here: research it as its own listing.`);
+  if (es.separate.length) p(`**Separate listings: their own offering.** ${es.separate.map(x => `${x.name} ${x.other.length ? `differs from the hero in ${x.other.join(', ')}` : 'is a different product from the hero'}.${x.evidence ? ` ${x.evidence.replace(/[.\s]*$/, '.')}` : ''}${x.own ? ` On its own evidence the rules gave ${x.own}.` : ''}`).join(' ')} A family holds only the same product in another color, pattern, texture, design or size, in the same pack count (another pack count is its own listing), and Amazon shares reviews only across true variations: a family that mixes different products can lose review sharing for every child. These take no place in this family: offer each as its own listing with its own reviews, researched as its own family when it is wanted.`);
   if (es.beyond.length) p(`Beyond the end state for now: ${es.beyondDetail.map(x => `${x.name}${x.fit === 'unknown' ? ' (not yet shown to sell to the head term)' : ''}`).join(', ')}.`);
 
   L.push('## Entry plan', '');
@@ -914,8 +957,9 @@ function render(run, r) {
   if (pl.notOrdered.length) p(`Not in the ${pl.existing ? 'next' : 'first'} order: ${pl.notOrdered.join(', ')}. They sit in the later launches of the plan above.`);
 
   L.push('## Verdict for each direction', '');
-  L.push('| Direction | Verdict | Selling now or contender | Why | Sells to the head term | Reference listings |', '| --- | --- | --- | --- | --- | --- |');
-  r.directions.forEach(d => L.push(`| ${d.name}${d.what ? `: ${d.what}` : ''} | **${d.verdict}** | ${d.stage}${d.rise.looked ? ` (${d.rise.met} of 4 rising signals)` : ''} | ${d.why} | ${d.fit === 'yes' ? 'Yes' : d.fit === 'no' ? 'No' : 'Not checked yet'}${d.fitEvidence ? `: ${d.fitEvidence}` : ''} | ${d.refs.map(x => `${x.brand} ${link(x.asin)} ${sold(x) ? num(sold(x)) + '+' : 'no badge'}${x.likeForLike === false ? ' (not like for like)' : ''}${x.leadsFamily ? ' (best seller in its family)' : ''}`).join('<br>') || 'none'} |`));
+  const sameAs = d => (d.variation.status === 'yes' ? `Yes${d.variation.differs.length ? `: differs by ${d.variation.differs.join(', ')}${d.variation.themes.length ? ` (${d.variation.themes.join(' × ')} theme)` : ''}` : ''}` : d.variation.status === 'separate' ? `No: ${d.variation.other.length ? `differs in ${d.variation.other.join(', ')}` : 'a different product'}` : 'Not checked yet');
+  L.push('| Direction | Verdict | Selling now or contender | Why | Sells to the head term | A true variation of the hero | Reference listings |', '| --- | --- | --- | --- | --- | --- | --- |');
+  r.directions.forEach(d => L.push(`| ${d.name}${d.what ? `: ${d.what}` : ''} | **${d.verdict}** | ${d.stage}${d.rise.looked ? ` (${d.rise.met} of 4 rising signals)` : ''} | ${d.why} | ${d.fit === 'yes' ? 'Yes' : d.fit === 'no' ? 'No' : 'Not checked yet'}${d.fitEvidence ? `: ${d.fitEvidence}` : ''} | ${sameAs(d)} | ${d.refs.map(x => `${x.brand} ${link(x.asin)} ${sold(x) ? num(sold(x)) + '+' : 'no badge'}${x.likeForLike === false ? ' (not like for like)' : ''}${x.leadsFamily ? ' (best seller in its family)' : ''}`).join('<br>') || 'none'} |`));
   L.push('');
   if (run.biggestRisk) p(`**Biggest risk.** ${run.biggestRisk}`);
   if ((run.notKnown || []).length) p(`**Not known yet.** ${run.notKnown.join(' ')}`);
@@ -1069,6 +1113,7 @@ function render(run, r) {
     if (bd.subitems.length) p(`**Subitems (Listing Type Variation${(run.run || {}).sheet && run.run.sheet.url ? ', Link to Research the evidence tab' : ''}):** ${bd.subitems.map(x => `${x.name} (${x.stage}${x.reference ? `, reference ${x.reference}` : ''})`).join('; ')}.`);
   }
   bd.notes.forEach(n => p(n));
+  if (pl.endState.separate.length) p(`Separate listings (${pl.endState.separate.map(x => x.name).join(', ')}) are not subitems of this Main: each is its own offering, filed as its own Main only when a person asks.`);
   if ((run.sources || []).length) { L.push('## Sources', ''); run.sources.forEach(x => L.push(`- ${x}`)); L.push(''); }
   L.push('## Outcome (fill in after launch)', '');
   const out = run.outcome || {};
@@ -1104,9 +1149,9 @@ const TEMPLATE = {
   ours: {name: '', asin: null, price: null, pack: null, piece: 'piece', options: 1, fbaFee: null, fbaFeeNote: '', referralRate: 0.15, landedCost: null, landedCostSource: '', landedCostAsOf: '', adShare: null, adShareWindow: '', firstSale: null, unitsPerMonth: null, unitsWindow: '', sold: null, rating: null, ratings: null, claims: []},
   competitors: [{brand: '', name: '', asin: '', price: null, avg90: null, pack: null, sold: null, rating: null, ratings: null, listed: null, familyListed: null, options: null, variesBy: '', family: '', likeForLike: true, note: ''}],
   families: [{brand: '', name: '', variesBy: '', headTermFit: 'yes | no | unknown', options: [{name: '', asin: '', sold: null}]}],
-  directions: [{id: 'a', name: '', what: '', references: [{asin: '', brand: '', sold: null, likeForLike: true, leadsFamily: false}], headTermFit: 'yes | no | unknown', fitEvidence: '', sellsTo: '', sellsOnlyInSeason: false, verdictOverride: null, overrideReason: null,
+  directions: [{id: 'a', name: '', what: '', references: [{asin: '', brand: '', sold: null, likeForLike: true, leadsFamily: false}], headTermFit: 'yes | no | unknown', fitEvidence: '', sellsTo: '', variation: {ofHero: 'yes | no | unknown', differsBy: ['color | pattern | texture | design | count | size, or what else differs: material, format, function, sheets, dimensions'], theme: 'Color | Pattern | Style | Number of Items | Size', evidence: ''}, sellsOnlyInSeason: false, verdictOverride: null, overrideReason: null,
     rising: {listings: [{asin: '', brand: '', listed: 'YYYY-MM-DD', rankThen: null, rankNow: null, sold: null, source: 'Keepa', asOf: 'YYYY-MM-DD'}], terms: [{keyword: '', searches30d: null, searchesNow: null, searchesYearAgo: null, weekly: [], source: 'SoldScope', asOf: 'YYYY-MM-DD'}], conversion: [{keyword: '', rate: null, headRate: null, measure: 'purchases per search, SQP market totals', competing: null, source: '', asOf: 'YYYY-MM-DD'}], offAmazon: [{source: 'TikTok | Etsy | Pinterest | Google Trends', evidence: '', url: '', asOf: 'YYYY-MM-DD'}], note: ''}}],
-  endState: {target: null, targetWhy: '', note: '', candidates: [{name: '', evidence: '', headTermFit: 'yes | no | unknown', fitEvidence: '', sellsTo: ''}]},
+  endState: {target: null, targetWhy: '', note: '', candidates: [{name: '', evidence: '', headTermFit: 'yes | no | unknown', fitEvidence: '', sellsTo: '', variation: {ofHero: 'yes | no | unknown', differsBy: [], theme: '', evidence: ''}}]},
   leaders: {asOf: 'YYYY-MM-DD', source: '', brands: [{brand: '', listings: [{asin: '', name: '', price: null, pack: null, sold: null}], note: ''}], middle: '', notCounted: ''},
   offer: {asOf: 'YYYY-MM-DD', source: '', why: '', market: '', hero: '', variationsLead: '', variations: [{name: '', text: ''}], options: [{id: 'A', for: 'hero', pack: null, price: null, role: '', recommended: false, near: {brand: '', name: '', asin: '', price: null, pack: null, sold: null}, evidence: '', needs: ''}]},
   biggestRisk: '', notKnown: [],
@@ -1132,6 +1177,10 @@ function main(argv) {
   console.log(`${run.run.product}: end state ${pl.endState.target} variations over ${pl.endState.launches.length || 1} launch(es); ${pl.existing ? 'next' : 'first'} launch ${pl.count}${pl.existing ? ' new' : ''} variation(s); hero ${pl.hero ? pl.hero.name : 'none'}; first order ${pl.variations.map(v => `${v.name} ${num(v.units)}`).join(', ') || 'none'}`);
   r.directions.forEach(d => console.log(`  ${d.verdict.padEnd(16)} ${d.name} [${d.stage}${d.rise.looked ? `, ${d.rise.met} of 4 rising signals` : ''}]: ${d.why}`));
   if (!r.directions.some(d => d.rise.looked) && ((run.run || {}).date || '') >= r.settings.contenders.lookedForFrom) console.log('  Rising designs not looked for (directions[].rising): read the four signals so a possible contender is not missed (rising-designs.md).');
+  const notChecked = r.directions.filter(d => d.variation.status === 'unknown' && !d.outside);
+  if (notChecked.length && ((run.run || {}).date || '') >= r.settings.trueVariation.checkFrom) console.log(`  Not checked as a true variation of the hero (directions[].variation): ${notChecked.map(d => d.name).join(', ')}. Record how each differs from the hero; anything but color, pattern, texture, design or size (in the same pack count) makes it a separate listing.`);
+  r.directions.filter(d => d.variation.mismatch).forEach(d => console.log(`  Variation theme: ${d.name}: ${d.variation.mismatch}`));
+  if (r.plan.endState.separate.length) console.log(`  Separate listings, their own offering: ${r.plan.endState.separate.map(x => x.name).join(', ')}`);
   if (r.plan.noHero) console.log('  No hero: no design that passed sells now, and possible contenders alone do not start a family.');
   console.log(`  Money: ${r.sums.word}${r.sums.margin != null ? ` (${pct(r.sums.margin)} after ads)` : ''}; target landed cost ${money(r.sums.target)}; market price ${money(r.sums.marketPrice)}; competition ${r.level.level}`);
   console.log(`  Timing: ${r.time.line}`);
@@ -1160,5 +1209,5 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {DEFAULTS, STAGES, sellsNow, termGrowth, risingSignals, stageOf, compute, forTheLaunch, rdBoard, rdPriority, nicheBand, recentEntrants, render, packMarket, offer, RANK_RULE, matureBenchmark, headTerm, provenOnHeadTerm, moneySums, competitionLevel, entryPattern, timing, judgeDirections, entryPlan, complianceTriggers, markKeywords, leaders, browseNodes, refreshIndex, TEMPLATE};
+module.exports = {DEFAULTS, STAGES, variationOf, sellsNow, termGrowth, risingSignals, stageOf, compute, forTheLaunch, rdBoard, rdPriority, nicheBand, recentEntrants, render, packMarket, offer, RANK_RULE, matureBenchmark, headTerm, provenOnHeadTerm, moneySums, competitionLevel, entryPattern, timing, judgeDirections, entryPlan, complianceTriggers, markKeywords, leaders, browseNodes, refreshIndex, TEMPLATE};
 if (require.main === module) process.exit(main(process.argv.slice(2)));

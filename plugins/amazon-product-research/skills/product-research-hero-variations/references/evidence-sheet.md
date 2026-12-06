@@ -29,7 +29,7 @@ A design variation run is finished when its tab holds these sections, in this or
 | 5 | Launch plan at a glance | Rows below |
 | 6 | What each variation looks like | The image gallery |
 | 7 | Reference listings for the brief | One row a reference: design priority, main image, exact listing, bought past month, price, what to take into the brief (and a **Fix:** line from the reviews) |
-| 8 | Research verdict | One row a direction (verdict, label, demand, offer, money), Biggest risk, Not known yet, What would change it |
+| 8 | Research verdict | One row a direction (verdict, label, demand, offer, money, and whether it is a true variation of the hero and what differs), Biggest risk, Not known yet, What would change it |
 | 9 | Rising designs: possible contenders | The rule in one row, then one row a direction read with its label and the four signals |
 | 10 | Competitor comparison | Your offer first, then every listing; Where we win, Where we lose, What the brief does, Competition level, Price and target cost, How rivals enter, Sources and cautions |
 | 11 | What the leaders make a year | How to read it, one row a brand largest first, a total row |
@@ -57,7 +57,7 @@ Directly under the title rows, above everything else. Copy it from the **Launch 
 9. **Browse node for Catalog**: the suggested node in plain words, the alternative, "a proposal: the node is Catalog's decision", and a small table of every node read.
 10. **A table of every place in the end state**: the reference listing's **main image**, the **variation** with its launch and dates, the **verdict and role** with its label, the **first order in packs**, **sells to the head term** (Yes, No, Not checked yet, with listings and brands on page one) and the **evidence**. Live options first, then the first launch, then later launches. An unresearched place says **Candidate, not researched yet**; an empty one **Open**.
 11. **What opens each later launch**: the gates in one row.
-12. **Outside this family** and **Beyond the end state for now**, when not empty.
+12. **Outside this family**, **Separate listings: their own offering** (a direction or candidate that is a different product from the hero: what differs, and the verdict the rules would have given it on its own) and **Beyond the end state for now**, when not empty.
 
 When the recommended option changes, change every cell that carries the old figures (summary, recommendation, cash, plan table, verdicts, comparison, first order). Search the tab for the old figures before handing it back.
 
@@ -107,7 +107,7 @@ The Sheet is how the result is presented, so the presentation matters.
 - **Flat and quiet**: gridlines hidden, white background, no fills behind headings, no banding, no boxes. Hairlines `#E8EAED` between rows.
 - **Headings**: Montserrat bold 14 with a dark rule under it and an empty 28 px row above. Date and caveat on the same line in 9 point grey. Sentence case.
 - **Tables**: header row 9 point grey with one grey rule (`#BDC1C6`) under it. Body Arial 10, charcoal `#231F20`, top aligned. Column A names the row in bold; nothing else is bold except a verdict. Numbers right aligned with thousands separators.
-- **A verdict is a coloured word, not a coloured cell**: bold, first in its cell. Green `#0B6B3A` for Go and Yes, amber `#8A5A00` for Pilot, red `#8C1D18` for Hold and Outside this family, grey `#5F6368` for a candidate not researched.
+- **A verdict is a coloured word, not a coloured cell**: bold, first in its cell. Green `#0B6B3A` for Go and Yes, amber `#8A5A00` for Pilot, red `#8C1D18` for Hold, Outside this family and Separate listing, grey `#5F6368` for a candidate not researched.
 - **Two tints only**: pale teal `#E6F7F6` on the rows of the launch ordered now, pale gold `#FEF6D8` on the set-aside block.
 - **Row heights by hand** (merged cells do not grow): about 5.9 px a character at 10 point (5.3 at 9) against the cell width less 20, 16 px a line (15 at 9), plus 12. A cell with many linked ASINs needs more (about 590 characters with ten links in 420 px needed 180 px). Read heights back after writing.
 - **Restyling a tab that exists**: unmerge first, then reset the format, then merge and style. Resetting `userEnteredFormat` also clears number formats and borders. Inserted rows move everything below: correct the section links and `run.sheet`.
